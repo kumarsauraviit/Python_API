@@ -18,6 +18,7 @@ if GITHUB_CLIENT_ID and GITHUB_CLIENT_SECRET:
 else:
     print("GitHub OAuth credentials missing")
 
+access_token=""
 
 GITHUB_AUTHORIZATION="https://github.com/login/oauth/authorize"
 URL="https://github.com/login/oauth/access_token"
@@ -81,8 +82,27 @@ def callback():
             return "Access token not received", 400
 
         print("Access token received successfully")
+        headers = {
+    "Authorization": f"Bearer {access_token}",
+    "Accept": "application/vnd.github+json"
+}
 
-        return "GitHub OAuth successful!"
+        user_response = requests.get(
+            "https://api.github.com/user",
+            headers=headers,
+            timeout=10
+        )
+
+        user_response.raise_for_status()
+
+        user = user_response.json()
+
+        return {
+            "username": user["login"],
+            "github_id": user["id"],
+            "profile": user["html_url"]
+        }
+        
 
     except requests.exceptions.Timeout:
         return "GitHub token request timed out", 504
@@ -100,6 +120,7 @@ def callback():
         return "Invalid JSON response from GitHub", 502
 
     
-
+    
 if __name__ == "__main__":
     app.run(debug=True)
+
