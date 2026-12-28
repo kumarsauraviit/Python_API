@@ -40,36 +40,64 @@ def login():
     authorization_url=GITHUB_AUTHORIZATION + "?" + query_string
     return redirect(authorization_url)
     
-
 @app.route("/callback")
 def callback():
-    returned_state=request.args.get("state")
-    flask_state=session.pop("oauth_state",None)
-    if flask_state!=returned_state:
-        abort(403, description="You are not authorized to access this resource.")
-    authorization_code=request.args.get("code")
+
+    returned_state = request.args.get("state")
+    flask_state = session.pop("oauth_state", None)
+
+    if not flask_state or flask_state != returned_state:
+        abort(403, description="Invalid OAuth state")
+
+    authorization_code = request.args.get("code")
+
+    if not authorization_code:
+        abort(400, description="Authorization code missing")
+
     data = {
-    "client_id": GITHUB_CLIENT_ID,
-    "client_secret": GITHUB_CLIENT_SECRET,
-    "code": authorization_code,
-    "redirect_uri": "http://localhost:5000/callback"
-}
+        "client_id": GITHUB_CLIENT_ID,
+        "client_secret": GITHUB_CLIENT_SECRET,
+        "code": authorization_code,
+        "redirect_uri": "http://localhost:5000/callback"
+    }
+
+    URL = "https://github.com/login/oauth/access_token"
+
     try:
+        response = requests.post(
+            URL,
+            data=data,
+            headers={"Accept": "application/json"},
+            timeout=10
+        )
 
-        response=requests.post(url=URL,data=data, headers={"Accept": "application/json"},timeout=5)
         response.raise_for_status()
-        received_data=response.json()
-        access_token=received_data["access_token"]
-        print("Access token received sucessfully")
-    
-    except requests.exceptions.Timeout:
-        print("Request takes too much time")
-    except requests.exceptions.ConnectTimeout:
-        print("Connection timeout")
-    except requests.exceptions.HTTPError as e:
-        print("HTTp Error",e)
 
-    
+        received_data = response.json()
+
+        access_token = received_data.get("access_token")
+
+        if not access_token:
+            return "Access token not received", 400
+
+        print("Access token received successfully")
+
+        return "GitHub OAuth successful!"
+
+    except requests.exceptions.Timeout:
+        return "GitHub token request timed out", 504
+
+    except requests.exceptions.ConnectionError:
+        return "Unable to connect to GitHub", 503
+
+    except requests.exceptions.HTTPError:
+        return "GitHub returned an HTTP error", 502
+
+    except requests.exceptions.RequestException:
+        return "Token request failed", 502
+
+    except ValueError:
+        return "Invalid JSON response from GitHub", 502
 
     
 
