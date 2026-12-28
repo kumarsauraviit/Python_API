@@ -26,3 +26,5 @@ except requests.exceptions.HTTPError as e:
 
 except requests.exceptions.RequestException as e:
     print("Request failed:", e)
+except requests.exceptions.JSONDecodeError as e:
+    print("Invalid JSON response:", e)
